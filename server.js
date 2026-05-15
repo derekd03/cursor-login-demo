@@ -1,3 +1,4 @@
+// Load .env into process.env (PORT, SESSION_SECRET).
 require("dotenv").config();
 
 const path = require("path");
@@ -8,6 +9,7 @@ const bcrypt = require("bcryptjs");
 const PORT = Number(process.env.PORT) || 3000;
 const sessionSecret = process.env.SESSION_SECRET;
 
+// Signing cookies requires a stable secret; fail fast in production if missing.
 if (!sessionSecret) {
   if (process.env.NODE_ENV === "production") {
     console.error("FATAL: SESSION_SECRET is required in production.");
@@ -20,12 +22,14 @@ if (!sessionSecret) {
 
 const app = express();
 
+// In-memory users only — data is lost when the process exits.
 const users = new Map();
 const demoPassword = "changeme";
 users.set("demo", {
   passwordHash: bcrypt.hashSync(demoPassword, 10),
 });
 
+// Gate routes that expect an authenticated session.
 function requireAuth(req, res, next) {
   if (!req.session.userId) {
     return res.redirect("/login");
@@ -33,6 +37,7 @@ function requireAuth(req, res, next) {
   next();
 }
 
+// Minimal escaping for interpolated strings in HTML responses.
 function escapeHtml(text) {
   return String(text)
     .replace(/&/g, "&amp;")
@@ -57,8 +62,10 @@ function layout(title, innerHtml) {
 }
 
 app.use(express.static(path.join(__dirname, "public")));
+// Parse POST bodies from login/logout forms.
 app.use(express.urlencoded({ extended: false }));
 
+// Session cookie binds the browser to server-side session state.
 app.use(
   session({
     secret: sessionSecret || "dev-insecure-change-me",
